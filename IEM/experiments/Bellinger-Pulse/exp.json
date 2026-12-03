@@ -1,0 +1,92 @@
+{
+    "$schema": "../../exp.schema.json",
+    "version": "1",
+
+    "config": {
+        "name": "Bellinger - Pulse",
+        "output": "./output"
+    },
+    "t": {
+        "dt": 0.001,
+        "duration": 500
+    },
+    "fiber": {
+        "type": "A",
+        "model": "Bellinger",
+
+        "length": 2.415,
+        "pattern": {
+            "diameter_um": 10,
+            "n": [
+                3,
+                1,
+                1,
+                1
+            ]
+        },
+        "Cm": 2.0,
+        "Cb": 0.1,
+        "Gb": 1.0,
+        
+        "rhol": 0.07
+    },
+    "TC": 36.0,
+    "Vrest": -70.0,
+    "Nae": 54.0,
+    "Nai": 10,
+    "Ke": 3,
+    "Ki": 106,
+    "conductance_factor": 1,
+
+    "stim": [],
+    "ap_injection": {
+        "log": [ "All" ],
+        "log_timeout": 5,
+        "refractory": 100,
+
+        "x": 1725e-4,
+
+        "waveform": {
+            "type": "biphasic",
+            "frequency": 2,
+            "delay": 2,
+            "first_amp": 0.001,
+            "first_period": 0.05,
+            "ipi": 0,
+            "second_amp": -0.000005,
+            "second_period": 10
+        }
+    },
+
+    "loggers": {
+        "All": {
+            "buffer_duration": 0.5,
+            "period": 0.01,
+
+            "policies": [
+                {
+                    "type": "periodic",
+                    "period": 100,
+                    "duration": 0
+                },
+                {
+                    "type": "trigger",
+                    "var": "V",
+                    "threshold": 0,
+                    "condition": "BOTH",
+                    "duration": 5
+                }
+            ],
+
+            "compartments": [
+                16,
+                    110, 111, 112, 113, 114,
+                115, 
+                    116, 117, 118, 119, 120,
+                214
+            ],
+
+            "vars": "all"
+        }
+    }
+}

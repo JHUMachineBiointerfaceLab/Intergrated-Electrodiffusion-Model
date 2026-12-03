@@ -1,0 +1,587 @@
+begintemplate BellingerFiberBuilder
+
+public N_nodes, N_mas, N_ps, N_ins, N_comps
+public fiberLength, fiberDiameter, Vr
+public node, mas, ps, ins, comp
+public init, setExtracellularField, resetToVr
+public x0_node, x1_node, x0_mas, x1_mas, x0_ps, x1_ps, x0_ins, x1_ins, x0_comp, x1_comp
+public comp_idx_node, comp_idx_mas, comp_idx_ps, comp_idx_ins
+public Ielec, xElec, zElec
+
+public changesNai, changesNao, changesKi, changesKo
+
+public def_rhoe
+
+public def_ki, def_ko
+
+create node[1], mas[1], ps[1], ins[1]
+objref comp, sr
+objref x0_node, x1_node, x0_mas, x1_mas, x0_ps, x1_ps, x0_ins, x1_ins, sl
+objref comp_idx_node, comp_idx_mas, comp_idx_ps, comp_idx_ins, x0_comp, x1_comp
+
+//--------------------------------------
+// GLOBAL PARAMETERS
+//--------------------------------------
+proc model_globals() {
+
+    changesNai = 0
+    changesNao = 0
+    changesKi = 0
+    changesKo = 1
+
+    temp = 36
+    Vr = -70
+
+    celsius = temp
+    v_init  = Vr
+
+    N_nodes   = 21
+    N_mas  = (N_nodes-1) * 2
+    N_ps  = (N_nodes-1) * 2
+    N_ins    = (N_nodes-1) * 6
+
+    fiberDiameter = 10.0
+
+    masLength = 3
+    psLength  = 10
+    nodeLength = 1
+
+    space_n  = 0.002
+    space_p1 = 0.0025
+    space_p2 = 0.008
+    space_i  = space_p2
+
+    nodalGap = 1.9
+
+    def_ki = 106
+    def_ko = 3
+    def_nai = 10
+    def_nao = 54
+    
+    ki0_k_ion = def_ki
+    ko0_k_ion = def_ko
+    nai0_na_ion = def_nai
+    nao0_na_ion = def_nao
+
+    rhoa=70
+    mycm=0.1
+    mygm=0.001
+    
+    def_rhoe = 300
+	
+    def_gbar_kf = 0.03
+
+    def_INaKmax = 0.00246
+	
+    def_Kmnai = 27.9
+    def_Kmko = 5.3
+
+    // extracellular electrode
+    xElec = 0
+    zElec = 0
+    Ielec = 0
+}
+
+//--------------------------------------
+// DEPENDENT GEOMETRY
+//--------------------------------------
+proc dependent_var() {
+
+    if (fiberDiameter==2) {
+        axonDiameter=1.6 nodeDiameter=1.4 masDiameter=1.4 psDiameter=1.6
+        internodalLength=200.1 psLength=10 numberOfLamella=30
+    }
+
+    if (fiberDiameter==5.7) {
+        axonDiameter=3.4 nodeDiameter=1.9 masDiameter=1.9 psDiameter=3.4
+        internodalLength=500 psLength=35 numberOfLamella=80
+    }
+
+    if (fiberDiameter==7.3) {
+        axonDiameter=4.6 nodeDiameter=2.4 masDiameter=2.4 psDiameter=4.6
+        internodalLength=750 psLength=38 numberOfLamella=100
+    }
+
+    if (fiberDiameter==8.7) {
+        axonDiameter=5.8 nodeDiameter=2.8 masDiameter=2.8 psDiameter=5.8
+        internodalLength=1000 psLength=40 numberOfLamella=110
+    }
+
+    if (fiberDiameter==10.0) {
+        axonDiameter=6.9 nodeDiameter=3.3 masDiameter=3.3 psDiameter=6.9
+        internodalLength=1150 psLength=46 numberOfLamella=120
+    }
+
+    if (fiberDiameter==11.5) {
+        axonDiameter=8.1 nodeDiameter=3.7 masDiameter=3.7 psDiameter=8.1
+        internodalLength=1250 psLength=50 numberOfLamella=130
+    }
+
+    if (fiberDiameter==12.8) {
+        axonDiameter=9.2 nodeDiameter=4.2 masDiameter=4.2 psDiameter=9.2
+        internodalLength=1350 psLength=54 numberOfLamella=135
+    }
+
+    if (fiberDiameter==14.0) {
+        axonDiameter=10.4 nodeDiameter=4.7 masDiameter=4.7 psDiameter=10.4
+        internodalLength=1400 psLength=56 numberOfLamella=140
+    }
+
+    if (fiberDiameter==15.0) {
+        axonDiameter=11.5 nodeDiameter=5.0 masDiameter=5.0 psDiameter=11.5
+        internodalLength=1450 psLength=58 numberOfLamella=145
+    }
+
+    if (fiberDiameter==16.0) {
+        axonDiameter=12.7 nodeDiameter=5.5 masDiameter=5.5 psDiameter=12.7
+        internodalLength=1500 psLength=60 numberOfLamella=150
+    }
+
+    insLength = (internodalLength - nodeLength - 2*masLength - 2*psLength)/6
+
+    Rpn0 = (rhoa*10000*.01)/(PI*((((nodeDiameter/2)+space_n)^2)-((nodeDiameter/2)^2)))
+    Rpn1 = (rhoa*10000*.01)/(PI*((((masDiameter/2)+space_p1)^2)-((masDiameter/2)^2)))
+    Rpn2 = (rhoa*10000*.01)/(PI*((((psDiameter/2)+space_p2)^2)-((psDiameter/2)^2)))
+    Rpx  = (rhoa*10000*.01)/(PI*((((axonDiameter/2)+space_i)^2)-((axonDiameter/2)^2)))
+}
+
+//--------------------------------------
+// BUILD
+//--------------------------------------
+proc build() { local i, j, k, idx, currx
+
+    create node[N_nodes], mas[N_mas], ps[N_ps], ins[N_ins]
+
+    x0_node = new Vector(N_nodes)
+    x1_node = new Vector(N_nodes)
+    x0_mas  = new Vector(N_mas)
+    x1_mas  = new Vector(N_mas)
+    x0_ps   = new Vector(N_ps)
+    x1_ps   = new Vector(N_ps)
+    x0_ins   = new Vector(N_ins)
+    x1_ins   = new Vector(N_ins)
+    sl = new SectionList()
+
+    currx = 0
+
+  for i=0,N_nodes-2 {
+
+        // --------------------
+        // node[i]
+        // --------------------
+        x0_node.x[i] = currx
+        x1_node.x[i] = currx + nodeLength
+
+        node[i] {
+            sl.append()
+        
+            nseg = 1
+            L = nodeLength
+            diam = nodeDiameter
+            Ra = rhoa
+            cm = 2
+
+            insert bellingerAxnode
+            insert bellingerNakpump
+            INaKmax_bellingerNakpump = def_INaKmax
+            Kmnai_bellingerNakpump   = def_Kmnai
+            Kmko_bellingerNakpump    = def_Kmko
+
+            insert bellingerKdifrl
+            rn_bellingerKdifrl = nodeDiameter/2
+            nodalGap_bellingerKdifrl = nodalGap
+            kbath_bellingerKdifrl = ko0_k_ion
+
+            insert extracellular xraxial=Rpn0 xg=1e10 xc=0
+        }
+
+        currx = currx + nodeLength
+
+        // --------------------
+        // mas[2*i]
+        // --------------------
+        x0_mas.x[2*i] = currx
+        x1_mas.x[2*i] = currx + masLength
+
+        mas[2*i] {
+            sl.append()
+            
+            nseg = 1
+            L = masLength
+            diam = fiberDiameter
+            Ra = rhoa*(1/(masDiameter/fiberDiameter)^2)
+            cm = 2
+
+            insert pas
+            g_pas = 0.0001
+            e_pas = Vr
+
+            insert bellingerKdifl
+            rseg_bellingerKdifl = masDiameter/2
+            sp_bellingerKdifl = space_p1
+
+            insert bellingerNakpump
+            INaKmax_bellingerNakpump = def_INaKmax
+            Kmnai_bellingerNakpump   = def_Kmnai
+            Kmko_bellingerNakpump    = def_Kmko
+
+            insert extracellular xraxial=Rpn1 xg=mygm/(numberOfLamella*2) xc=mycm/(numberOfLamella*2)
+        }
+
+        currx = currx + masLength
+
+        // --------------------
+        // ps[2*i]
+        // --------------------
+        x0_ps.x[2*i] = currx
+        x1_ps.x[2*i] = currx + psLength
+
+        ps[2*i] {
+            sl.append()
+            
+            nseg = 1
+            L = psLength
+            diam = fiberDiameter
+            Ra = rhoa*(1/(psDiameter/fiberDiameter)^2)
+            cm = 2
+
+            insert bellingerKf
+            gflut_bellingerKf = 0.0001
+            gkfbar_bellingerKf = def_gbar_kf
+
+            insert bellingerKdifl
+            rseg_bellingerKdifl = psDiameter/2
+            sp_bellingerKdifl = space_p2
+
+            insert bellingerNakpump
+            INaKmax_bellingerNakpump = def_INaKmax
+            Kmnai_bellingerNakpump  = def_Kmnai
+            Kmko_bellingerNakpump    = def_Kmko
+
+            insert extracellular xraxial=Rpn2 xg=mygm/(numberOfLamella*2) xc=mycm/(numberOfLamella*2)
+        }
+
+        currx = currx + psLength
+
+        // --------------------
+        // Six ins sections
+        // --------------------
+        for j=0,5 {
+            k = 6*i + j
+
+            x0_ins.x[k] = currx
+            x1_ins.x[k] = currx + insLength
+
+            ins[k] {
+                sl.append()
+                
+                nseg = 1
+                L = insLength
+                diam = fiberDiameter
+                Ra = rhoa*(1/(axonDiameter/fiberDiameter)^2)
+                cm = 2
+
+                insert pas
+                g_pas = 0.0001
+                e_pas = Vr
+
+                insert bellingerKdifl
+                rseg_bellingerKdifl = axonDiameter/2
+                sp_bellingerKdifl = space_i
+
+                insert bellingerNakpump
+                INaKmax_bellingerNakpump = def_INaKmax
+                Kmnai_bellingerNakpump   = def_Kmnai
+                Kmko_bellingerNakpump   = def_Kmko
+
+                insert extracellular xraxial=Rpx xg=mygm/(numberOfLamella*2) xc=mycm/(numberOfLamella*2)
+            }
+
+            currx = currx + insLength
+        }
+
+        // --------------------
+        // ps[2*i+1]
+        // --------------------
+        x0_ps.x[2*i+1] = currx
+        x1_ps.x[2*i+1] = currx + psLength
+
+        ps[2*i+1] {
+            sl.append()
+            
+            nseg = 1
+            L = psLength
+            diam = fiberDiameter
+            Ra = rhoa*(1/(psDiameter/fiberDiameter)^2)
+            cm = 2
+
+            insert bellingerKf
+            gflut_bellingerKf = 0.0001
+            gkfbar_bellingerKf = def_gbar_kf
+
+            insert bellingerKdifl
+            rseg_bellingerKdifl = psDiameter/2
+            sp_bellingerKdifl = space_p2
+
+            insert bellingerNakpump
+            INaKmax_bellingerNakpump = def_INaKmax
+            Kmnai_bellingerNakpump   = def_Kmnai
+            Kmko_bellingerNakpump    = def_Kmko
+
+            insert extracellular xraxial=Rpn2 xg=mygm/(numberOfLamella*2) xc=mycm/(numberOfLamella*2)
+        }
+
+        currx = currx + psLength
+
+        // --------------------
+        // mas[2*i+1]
+        // --------------------
+        x0_mas.x[2*i+1] = currx
+        x1_mas.x[2*i+1] = currx + masLength
+
+        mas[2*i+1] {
+            sl.append()
+            
+            nseg = 1
+            L = masLength
+            diam = fiberDiameter
+            Ra = rhoa*(1/(masDiameter/fiberDiameter)^2)
+            cm = 2
+
+            insert pas
+            g_pas = 0.0001
+            e_pas = Vr
+
+            insert bellingerKdifl
+            rseg_bellingerKdifl = masDiameter/2
+            sp_bellingerKdifl = space_p1
+
+            insert bellingerNakpump
+            INaKmax_bellingerNakpump = def_INaKmax
+            Kmnai_bellingerNakpump   = def_Kmnai
+            Kmko_bellingerNakpump    = def_Kmko
+
+            insert extracellular xraxial=Rpn1 xg=mygm/(numberOfLamella*2) xc=mycm/(numberOfLamella*2)
+        }
+
+        currx = currx + masLength
+    }
+
+    // --------------------
+    // Final node
+    // --------------------
+    i = N_nodes - 1
+
+    x0_node.x[i] = currx
+    x1_node.x[i] = currx + nodeLength
+
+    node[i] {
+        sl.append()
+        
+        nseg = 1
+        L = nodeLength
+        diam = nodeDiameter
+        Ra = rhoa
+        cm = 2
+
+        insert bellingerAxnode
+        insert bellingerNakpump
+        INaKmax_bellingerNakpump = def_INaKmax
+        Kmnai_bellingerNakpump   = def_Kmnai
+        Kmko_bellingerNakpump    = def_Kmko
+
+        insert bellingerKdifrl
+        rn_bellingerKdifrl = nodeDiameter/2
+        nodalGap_bellingerKdifrl = nodalGap
+        kbath_bellingerKdifrl = ko0_k_ion
+
+        insert extracellular xraxial=Rpn0 xg=1e10 xc=0
+    }
+
+    currx = currx + nodeLength
+    fiberLength = currx
+
+    // --------------------
+    // Connections, Indexing, and Ordered Comp List
+    // --------------------
+    
+    comp_idx_node = new Vector(N_nodes)
+    comp_idx_mas = new Vector(N_mas)
+    comp_idx_ps = new Vector(N_ps)
+    comp_idx_ins = new Vector(N_ins)
+
+    N_comps = N_nodes + N_mas + N_ps + N_ins
+
+    x0_comp = new Vector(N_comps)
+    x1_comp = new Vector(N_comps)
+    comp = new List()
+    
+    idx = 0
+
+    for i = 0, N_nodes - 2 {
+
+        // node[i]
+        comp_idx_node.x[i] = idx
+        node[i] {
+            sr = new SectionRef()
+        }
+        comp.append(sr)
+        x0_comp.x[idx] = x0_node.x[i]
+        x1_comp.x[idx] = x1_node.x[i]
+        idx = idx + 1
+
+        connect mas[2*i](0), node[i](1)
+        
+        // mas[2*i]
+        comp_idx_mas.x[2*i] = idx
+        mas[2*i] {
+            sr = new SectionRef()
+        }
+        comp.append(sr)
+        x0_comp.x[idx] = x0_mas.x[2*i]
+        x1_comp.x[idx] = x1_mas.x[2*i]
+        idx = idx + 1
+
+        connect ps[2*i](0), mas[2*i](1)
+
+        // ps[2*i]
+        comp_idx_ps.x[2*i] = idx
+        ps[2*i] {
+            sr = new SectionRef()
+        }
+        comp.append(sr)
+        x0_comp.x[idx] = x0_ps.x[2*i]
+        x1_comp.x[idx] = x1_ps.x[2*i]
+        idx = idx + 1
+
+        connect ins[6*i](0), ps[2*i](1)
+        
+        // ins[6*i] through ins[6*i+5]
+        for j = 0, 5 {
+            k = 6*i + j
+
+            comp_idx_ins.x[k] = idx
+            ins[k] {
+                sr = new SectionRef()
+            }
+            comp.append(sr)
+            x0_comp.x[idx] = x0_ins.x[k]
+            x1_comp.x[idx] = x1_ins.x[k]
+            idx = idx + 1
+
+            if (j < 5) {
+                connect ins[k+1](0), ins[k](1)
+            }
+        }
+
+        connect ps[2*i+1](0), ins[6*i+5](1)
+        
+        // ps[2*i+1]
+        comp_idx_ps.x[2*i+1] = idx
+        ps[2*i+1] {
+            sr = new SectionRef()
+        }
+        comp.append(sr)
+        x0_comp.x[idx] = x0_ps.x[2*i+1]
+        x1_comp.x[idx] = x1_ps.x[2*i+1]
+        idx = idx + 1
+
+        connect mas[2*i+1](0), ps[2*i+1](1)
+        
+        // mas[2*i+1]
+        comp_idx_mas.x[2*i+1] = idx
+        mas[2*i+1] {
+            sr = new SectionRef()
+        }
+        comp.append(sr)
+        x0_comp.x[idx] = x0_mas.x[2*i+1]
+        x1_comp.x[idx] = x1_mas.x[2*i+1]
+        idx = idx + 1
+
+        connect node[i+1](0), mas[2*i+1](1)
+    }
+
+    // Final node
+    comp_idx_node.x[N_nodes-1] = idx
+    node[N_nodes-1] {
+        sr = new SectionRef()
+    }
+    comp.append(sr)
+    x0_comp.x[idx] = x0_node.x[i]
+    x1_comp.x[idx] = x1_node.x[i]
+    idx = idx + 1
+
+    if (comp.count() != N_comps) {
+        printf("ERROR: comp.count() = %d but N_comps = %d\n", comp.count(), N_comps)
+    }
+    
+}
+
+
+//--------------------------------------
+// ELECTRIC FIELD MODEL (constant current)
+//--------------------------------------
+func transferR() { local dx, dz, r
+
+    dx = $1 - xElec
+    dz = zElec
+
+    r = sqrt(dx*dx + dz*dz)
+
+    if (r < 1e-6) r = 1e-6
+
+    return (def_rhoe*0.01)/(4*PI*r)   // MOhm
+}
+
+//--------------------------------------
+// CONSTANT FIELD ASSIGNMENT
+//--------------------------------------
+proc setExtracellularField() { local i, Ve0, Ve1
+
+    for i=0,N_nodes-1 {
+        Ve0 = Ielec * transferR(x0_node.x[i])
+        Ve1 = Ielec * transferR(x1_node.x[i])
+        node[i].e_extracellular(0:1) = Ve0:Ve1
+    }
+
+    for i=0,N_mas-1 {
+        Ve0 = Ielec * transferR(x0_mas.x[i])
+        Ve1 = Ielec * transferR(x1_mas.x[i])
+        mas[i].e_extracellular(0:1) = Ve0:Ve1
+    }
+
+    for i=0,N_ps-1 {
+        Ve0 = Ielec * transferR(x0_ps.x[i])
+        Ve1 = Ielec * transferR(x1_ps.x[i])
+        ps[i].e_extracellular(0:1) = Ve0:Ve1
+    }
+
+    for i=0,N_ins-1 {
+        Ve0 = Ielec * transferR(x0_ins.x[i])
+        Ve1 = Ielec * transferR(x1_ins.x[i])
+        ins[i].e_extracellular(0:1) = Ve0:Ve1
+    }
+}
+
+//-------------------------------
+// RESET
+//--------------------------------
+proc resetToVr() {
+    forsec sl {
+        v = Vr
+    }
+}
+
+//--------------------------------------
+// INIT
+//--------------------------------------
+proc init() {
+    model_globals()
+    dependent_var()
+    build()
+    resetToVr()
+    
+    finitialize()
+}
+
+endtemplate BellingerFiberBuilder

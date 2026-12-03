@@ -1,0 +1,733 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "anyOf": [
+        {
+            "$ref": "#/$defs/Config__ExperimentV1__tagged"
+        }
+    ],
+    "$defs": {
+        "Config__AFiberConfig__tagged": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "A"
+                    ]
+                },
+                "model": {
+                    "type": "string"
+                },
+                "length": {
+                    "type": "number"
+                },
+                "Cm": {
+                    "type": "number"
+                },
+                "Cb": {
+                    "type": "number"
+                },
+                "Gb": {
+                    "type": "number"
+                },
+                "rhol": {
+                    "type": "number"
+                },
+                "pattern": {
+                    "$ref": "#/$defs/Config__AFiberPattern"
+                }
+            },
+            "required": []
+        },
+        "Config__AFiberPattern": {
+            "type": "object",
+            "properties": {
+                "diameter_um": {
+                    "type": "number"
+                },
+                "n": {
+                    "type": "array",
+                    "items": {
+                        "type": "number"
+                    },
+                    "minItems": 4,
+                    "maxItems": 4
+                },
+                "diameter_shell": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": []
+        },
+        "Config__APInjectionConfig": {
+            "type": "object",
+            "properties": {
+                "x": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "string",
+                            "enum": [
+                                "end"
+                            ]
+                        }
+                    ]
+                },
+                "waveform": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/Config__DCWaveformConfig__tagged"
+                        },
+                        {
+                            "$ref": "#/$defs/Config__BiphasicWaveformConfig__tagged"
+                        },
+                        {
+                            "$ref": "#/$defs/Config__SineWaveformConfig__tagged"
+                        },
+                        {
+                            "$ref": "#/$defs/Config__CurrentClampWaveformConfig__tagged"
+                        },
+                        {
+                            "$ref": "#/$defs/Config__ULFWaveformConfig__tagged"
+                        }
+                    ]
+                },
+                "log": {
+                    "anyOf": [
+                        {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "log_timeout": {
+                    "type": "number"
+                },
+                "refractory": {
+                    "type": "number"
+                }
+            },
+            "required": []
+        },
+        "Config__BiphasicWaveformConfig__tagged": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "biphasic"
+                    ]
+                },
+                "frequency": {
+                    "type": "number"
+                },
+                "delay": {
+                    "type": "number"
+                },
+                "first_amp": {
+                    "type": "number"
+                },
+                "first_period": {
+                    "type": "number"
+                },
+                "ipi": {
+                    "type": "number"
+                },
+                "second_amp": {
+                    "type": "number"
+                },
+                "second_period": {
+                    "type": "number"
+                }
+            },
+            "required": []
+        },
+        "Config__CFiberConfig__tagged": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "C"
+                    ]
+                },
+                "model": {
+                    "type": "string"
+                },
+                "length": {
+                    "type": "number"
+                },
+                "Cm": {
+                    "type": "number"
+                },
+                "Cb": {
+                    "type": "number"
+                },
+                "Gb": {
+                    "type": "number"
+                },
+                "rhol": {
+                    "type": "number"
+                },
+                "pattern": {
+                    "$ref": "#/$defs/Config__CFiberPattern"
+                }
+            },
+            "required": []
+        },
+        "Config__CFiberPattern": {
+            "type": "object",
+            "properties": {
+                "diameter_um": {
+                    "type": "number"
+                },
+                "comp_width_um": {
+                    "type": "number"
+                },
+                "diameter_shell": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": []
+        },
+        "Config__CuffElectrodeConfig__tagged": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "cuff"
+                    ]
+                },
+                "start": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "string",
+                            "enum": [
+                                "end"
+                            ]
+                        }
+                    ]
+                },
+                "stop": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "string",
+                            "enum": [
+                                "end"
+                            ]
+                        }
+                    ]
+                }
+            },
+            "required": []
+        },
+        "Config__CurrentClampWaveformConfig__tagged": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "CurrentClampWaveformConfig"
+                    ]
+                },
+                "amplitude": {
+                    "type": "number"
+                },
+                "target_vm": {
+                    "type": "number"
+                },
+                "x": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "string",
+                            "enum": [
+                                "end"
+                            ]
+                        }
+                    ]
+                },
+                "frequency": {
+                    "type": "number"
+                },
+                "delay": {
+                    "type": "number"
+                }
+            },
+            "required": []
+        },
+        "Config__DCWaveformConfig__tagged": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "DC"
+                    ]
+                },
+                "amp": {
+                    "type": "number"
+                },
+                "start": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "end": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": []
+        },
+        "Config__ExperimentConfig": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "output": {
+                    "type": "string"
+                }
+            },
+            "required": []
+        },
+        "Config__ExperimentOptions": {
+            "type": "object",
+            "properties": {
+                "inclConductanceChanges": {
+                    "type": "boolean"
+                },
+                "inclMembraneNernstPotentialChanges": {
+                    "type": "boolean"
+                },
+                "inclLongitudinalNernstPotentialsChanges": {
+                    "type": "boolean"
+                },
+                "enableVariableConductance": {
+                    "type": "boolean"
+                },
+                "enableKV": {
+                    "type": "boolean"
+                },
+                "enableNaV": {
+                    "type": "boolean"
+                },
+                "enableKL": {
+                    "type": "boolean"
+                },
+                "enableNaL": {
+                    "type": "boolean"
+                },
+                "enablePumpK": {
+                    "type": "boolean"
+                },
+                "enablePumpNa": {
+                    "type": "boolean"
+                },
+                "enableGipeK": {
+                    "type": "boolean"
+                },
+                "enableGipeNa": {
+                    "type": "boolean"
+                },
+                "enableDiffShell": {
+                    "type": "boolean"
+                }
+            },
+            "required": []
+        },
+        "Config__ExperimentV1__tagged": {
+            "type": "object",
+            "properties": {
+                "version": {
+                    "type": "string",
+                    "enum": [
+                        "1"
+                    ]
+                },
+                "$schema": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "config": {
+                    "$ref": "#/$defs/Config__ExperimentConfig"
+                },
+                "options": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/Config__ExperimentOptions"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "t": {
+                    "$ref": "#/$defs/Config__TimeConfig"
+                },
+                "fiber": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/Config__AFiberConfig__tagged"
+                        },
+                        {
+                            "$ref": "#/$defs/Config__CFiberConfig__tagged"
+                        }
+                    ]
+                },
+                "TC": {
+                    "type": "number"
+                },
+                "Vrest": {
+                    "type": "number"
+                },
+                "Nae": {
+                    "type": "number"
+                },
+                "Nai": {
+                    "type": "number"
+                },
+                "Ke": {
+                    "type": "number"
+                },
+                "Ki": {
+                    "type": "number"
+                },
+                "conductance_factor": {
+                    "type": "number"
+                },
+                "ap_injection": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/Config__APInjectionConfig"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "stim": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Config__StimulationConfig"
+                    }
+                },
+                "loggers": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/$defs/Config__LoggerConfig"
+                    }
+                }
+            },
+            "required": []
+        },
+        "Config__LoggerConfig": {
+            "type": "object",
+            "properties": {
+                "buffer_duration": {
+                    "type": "number"
+                },
+                "period": {
+                    "type": "number"
+                },
+                "vars": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "enum": [
+                                "all"
+                            ]
+                        },
+                        {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    ]
+                },
+                "compartments": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "enum": [
+                                "all"
+                            ]
+                        },
+                        {
+                            "type": "string",
+                            "enum": [
+                                "NR"
+                            ]
+                        },
+                        {
+                            "type": "string",
+                            "enum": [
+                                "Sparse"
+                            ]
+                        },
+                        {
+                            "type": "array",
+                            "items": {
+                                "type": "integer"
+                            }
+                        }
+                    ]
+                },
+                "policies": {
+                    "type": "array",
+                    "items": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/$defs/Config__PeriodicPolicyConfig__tagged"
+                            },
+                            {
+                                "$ref": "#/$defs/Config__TriggerPolicyConfig__tagged"
+                            }
+                        ]
+                    }
+                }
+            },
+            "required": []
+        },
+        "Config__PeriodicPolicyConfig__tagged": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "periodic"
+                    ]
+                },
+                "period": {
+                    "type": "number"
+                },
+                "duration": {
+                    "type": "number"
+                }
+            },
+            "required": []
+        },
+        "Config__PointElectrodeConfig__tagged": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "point"
+                    ]
+                },
+                "x": {
+                    "type": "number"
+                },
+                "z": {
+                    "type": "number"
+                }
+            },
+            "required": []
+        },
+        "Config__SineWaveformConfig__tagged": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "sine"
+                    ]
+                },
+                "frequency": {
+                    "type": "number"
+                },
+                "width": {
+                    "type": "number"
+                },
+                "amplitude": {
+                    "type": "number"
+                },
+                "delay": {
+                    "type": "number"
+                },
+                "half": {
+                    "type": "number"
+                }
+            },
+            "required": []
+        },
+        "Config__StimulationConfig": {
+            "type": "object",
+            "properties": {
+                "electrode": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/Config__PointElectrodeConfig__tagged"
+                        },
+                        {
+                            "$ref": "#/$defs/Config__CuffElectrodeConfig__tagged"
+                        }
+                    ]
+                },
+                "waveform": {
+                    "anyOf": [
+                        {
+                            "$ref": "#/$defs/Config__DCWaveformConfig__tagged"
+                        },
+                        {
+                            "$ref": "#/$defs/Config__BiphasicWaveformConfig__tagged"
+                        },
+                        {
+                            "$ref": "#/$defs/Config__SineWaveformConfig__tagged"
+                        },
+                        {
+                            "$ref": "#/$defs/Config__CurrentClampWaveformConfig__tagged"
+                        },
+                        {
+                            "$ref": "#/$defs/Config__ULFWaveformConfig__tagged"
+                        }
+                    ]
+                },
+                "log": {
+                    "anyOf": [
+                        {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": []
+        },
+        "Config__TimeConfig": {
+            "type": "object",
+            "properties": {
+                "dt": {
+                    "type": "number"
+                },
+                "duration": {
+                    "type": "number"
+                }
+            },
+            "required": []
+        },
+        "Config__TriggerPolicyConfig__tagged": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "trigger"
+                    ]
+                },
+                "var": {
+                    "type": "string"
+                },
+                "threshold": {
+                    "type": "number"
+                },
+                "duration": {
+                    "type": "number"
+                },
+                "condition": {
+                    "type": "string",
+                    "enum": [
+                        "RISING",
+                        "FALLING",
+                        "BOTH",
+                        "COUNT"
+                    ]
+                }
+            },
+            "required": []
+        },
+        "Config__ULFWaveformConfig__tagged": {
+            "type": "object",
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "enum": [
+                        "ULF"
+                    ]
+                },
+                "period": {
+                    "type": "number"
+                },
+                "amp": {
+                    "type": "number"
+                },
+                "start": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "end": {
+                    "anyOf": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": []
+        }
+    }
+}

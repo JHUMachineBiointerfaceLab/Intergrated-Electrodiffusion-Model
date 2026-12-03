@@ -1,0 +1,327 @@
+name: Build and Validate Project
+
+on:
+  push:
+    branches:
+      - master
+      - feature/pub-prep
+  pull_request:
+    types: [ opened, edited, synchronize, reopened ]
+  workflow_dispatch:
+  label:
+    types:
+      - created
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VCPKG_ROOT: ${{ github.workspace }}/.vcpkg
+  VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.cache/vcpkg
+  PREFIX: ${{ github.workspace }}/install
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64
+            runner: ubuntu-22.04
+            c_preset: linux-release
+            b_preset: linux-release
+            executable: IEM
+            triplet: x64-linux
+            canonical: true
+          
+          - name: Windows x64
+            runner: windows-2022
+            c_preset: windows
+            b_preset: windows-release
+            executable: IEM.exe
+            triplet: x64-windows
+            canonical: false
+
+          - name: macOS ARM64
+            runner: macos-15
+            c_preset: macos-arm-release
+            b_preset: macos-arm-release
+            executable: IEM
+            triplet: arm64-osx
+            canonical: false
+
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Read vcpkg baseline
+        id: vcpkg-baseline
+        working-directory: IEM
+        shell: pwsh
+        run: |
+          $manifest = Get-Content -Raw "vcpkg.json" | ConvertFrom-Json
+          $revision = $manifest.'builtin-baseline'
+
+          if ($revision -notmatch '^[0-9a-fA-F]{40}$') {
+            throw "vcpkg.json must contain a 40-character builtin-baseline."
+          }
+
+          "revision=$revision" >> $env:GITHUB_OUTPUT
+          Write-Host "Using vcpkg revision $revision"
+
+      - name: Configure build tools (Local Only)
+        if: ${{ env.ACT && runner.os == 'Linux' }}
+        shell: bash
+        run: |
+          set -euxo pipefail
+
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential \
+            git \
+            zip
+
+          python3 -m pip install \
+            "cmake==4.4.0" \
+            "ninja==1.13.0"
+
+      - name: Install vcpkg
+        shell: pwsh
+        run: |
+          git clone https://github.com/microsoft/vcpkg.git "${{ env.VCPKG_ROOT }}"
+          git -C "${{ env.VCPKG_ROOT }}" checkout "${{ steps.vcpkg-baseline.outputs.revision }}"
+
+      - name: Create vcpkg binary cache directory
+        shell: pwsh
+        run: |
+          New-Item `
+            -ItemType Directory `
+            -Force `
+            -Path "${{ env.VCPKG_DEFAULT_BINARY_CACHE }}" |
+            Out-Null
+
+
+      - name: Restore vcpkg cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: >-
+            vcpkg-${{ matrix.triplet }}-
+            ${{ steps.vcpkg-baseline.outputs.revision }}-
+            ${{ hashFiles('IEM/vcpkg.json', 'IEM/vcpkg-configuration.json') }}
+          restore-keys: |
+            vcpkg-${{ matrix.triplet }}-${{ steps.vcpkg-baseline.outputs.revision }}-
+
+      - name: Boostrap vcpkg on Unix
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          ${{ env.VCPKG_ROOT }}/bootstrap-vcpkg.sh -disableMetrics
+
+      - name: Bootstrap vcpkg on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ${{ env.VCPKG_ROOT }}\bootstrap-vcpkg.bat -disableMetrics
+
+      - name: Install GCC 12
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes gcc-12 g++-12
+      
+      - name: Report Build Tools
+        shell: pwsh
+        run: |
+          cmake --version
+          ninja --version
+
+          $ninja = Get-Command ninja -ErrorAction Stop
+          Write-Host "Ninja path: $($ninja.Source)"
+
+      - name: Build (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        working-directory: IEM
+        env:
+          CC: gcc-12
+          CXX: g++-12
+        run: |
+          cmake --preset ${{ matrix.c_preset }}
+          cmake --build --preset ${{ matrix.b_preset }} --parallel
+          cmake --install build/${{ matrix.c_preset }} --prefix "${{ env.PREFIX }}"
+
+      - name: Build (Not Linux)
+        if: runner.os != 'Linux'
+        shell: pwsh
+        working-directory: IEM
+        run: |
+          cmake --preset ${{ matrix.c_preset }}
+          cmake --build --preset ${{ matrix.b_preset }} --parallel
+          cmake --install build/${{ matrix.c_preset }} --prefix "${{ env.PREFIX }}"
+
+      - name: Smoke Test
+        shell: pwsh
+        working-directory: IEM
+        run: |
+          $executable = Join-Path $env:PREFIX "bin" "${{ matrix.executable }}"
+          Write-Host "Executable Path: $executable"
+
+          if (-not (Test-Path -LiteralPath $executable)) {
+            throw "Expected executable was not found: $executable"
+          }
+
+          & $executable --version asdf
+          if ($LASTEXITCODE -ne 0) {
+            throw "--version failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Archive
+        uses: actions/upload-artifact@v5
+        with:
+          name: "${{ matrix.name }} - Build Result"
+          path: "${{ env.PREFIX }}"
+          if-no-files-found: error
+
+  demo:
+    name: Demo
+    needs: build
+    runs-on: ubuntu-22.04
+
+    env:
+        DEMO_INSTALL: "${{ github.workspace }}/install-demo"
+        DEMO_OUTPUT: "${{ github.workspace }}/install-demo/share/IEM/install-demo"
+
+    steps:
+
+      - name: Retrieve Artifact
+        uses: actions/download-artifact@v5
+        with:
+          name: Linux x64 - Build Result
+          path: ${{ env.DEMO_INSTALL }}
+
+      - name: Restore executable
+        run: |
+          set -euo pipefail
+          chmod +x ${{ env.DEMO_INSTALL }}/bin/IEM
+
+      - name: Verify setup
+        run: |
+          set -euo pipefail
+          ${{ env.DEMO_INSTALL }}/bin/IEM --version asdf
+
+      - name: Run Demo
+        run: |
+          set -euo pipefail
+          ${{ env.DEMO_INSTALL }}/bin/IEM \
+            ${{ env.DEMO_INSTALL }}/share/IEM/install-demo/Bellinger-Demo/exp.json
+          ${{ env.DEMO_INSTALL }}/bin/IEM \
+            ${{ env.DEMO_INSTALL }}/share/IEM/install-demo/Tigerholm-Demo/exp.json
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v5
+        with:
+          name: demo-output
+          path: ${{ env.DEMO_OUTPUT }}
+          if-no-files-found: error
+
+  check-schema:
+    name: Schema
+    runs-on: ubuntu-22.04
+    needs: build
+    
+    env:
+        DEMO_INSTALL: "${{ github.workspace }}/install-demo"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Retrieve Artifact
+        uses: actions/download-artifact@v5
+        with:
+          name: Linux x64 - Build Result
+          path: ${{ env.DEMO_INSTALL }}
+
+      - name: Restore executable
+        run: |
+          set -euo pipefail
+          chmod +x ${{ env.DEMO_INSTALL }}/bin/IEM
+
+      - name: Generate new schema
+        run: |
+          ${{ env.DEMO_INSTALL }}/bin/IEM --generate-exp-schema asdf > new_exp.schema.json
+          if ! jq --exit-status --slurp '.[0] == .[1]' \
+            exp.schema.json \
+            new_exp.schema.json \
+            >/dev/null
+          then
+            echo "Error! New schema doesn't match what is tracked!"
+            diff exp.schema.json \
+              new_exp.schema.json
+            exit 1
+          fi
+          echo "Schemas match"
+
+      - name: Install schema validator
+        run: python3 -m pip install "check-jsonschema==0.37.4"
+
+
+      - name: Check experiments folder
+        run: check-jsonschema --schemafile ./exp.schema.json ./IEM/experiments/*/exp.json
+          
+      - name: Check w/ the program
+        run: |
+          mapfile -d '' exps < <(find ./IEM/experiments/ -type f -name exp.json -print0 | sort -z)
+          for exp in "${exps[@]}"; do 
+            echo "$exp"; 
+            ${{ env.DEMO_INSTALL }}/bin/IEM --validate-exp $exp
+          done
+
+
+  plot-demo:
+    name: "Plot Demo Results"
+    runs-on: ubuntu-22.04
+    needs: demo
+    
+    env:
+        DEMO_RESULTS: "${{ github.workspace }}/demo-results"
+        DEMO_PLOTS: "${{ github.workspace }}/demo-figures"
+        MLM_LICENSE_TOKEN: "${{ secrets.MLM_LICENSE_TOKEN }}"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Retreive Demo Artifacts
+        uses: actions/download-artifact@v5
+        with:
+          name: demo-output
+          path: ${{ env.DEMO_RESULTS }}
+
+      - name: Set up MATLAB
+        uses: matlab-actions/setup-matlab@v3
+        with:
+          release: R2025a
+          cache: true
+
+      - name: Plot Bellinger-Demo
+        uses: matlab-actions/run-command@v3
+        with:
+          command: addpath("ci"); PlotDemo(fullfile("${{ env.DEMO_RESULTS }}", "Bellinger-Demo"), "${{ env.DEMO_PLOTS }}")
+
+      - name: Plot Tigerholm-Demo
+        uses: matlab-actions/run-command@v3
+        with:
+          command: addpath("ci"); PlotDemo(fullfile("${{ env.DEMO_RESULTS }}", "Tigerholm-Demo"), "${{ env.DEMO_PLOTS }}")
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v5
+        with:
+          name: demo-plots
+          path: ${{ env.DEMO_PLOTS }}
+          if-no-files-found: error

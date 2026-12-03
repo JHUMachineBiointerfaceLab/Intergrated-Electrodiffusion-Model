@@ -1,0 +1,86 @@
+/*
+ * ionHelpers.hoc
+ *
+ * Shared helpers for fiber-specific sodium and potassium initialization.
+ *
+ * These procedures operate on the currently accessed section. 
+ * They are called inside a section block or inside:
+ *     forsec sl {
+ *         ...
+ *     }
+ *
+ * Important:
+ *   1. Insert every ion-using mechanism first.
+ *   2. Then call fm_configureIonStyles().
+ *   3. Then assign/reset concentrations with
+ *      fm_resetIonConc(...).
+ *
+ * The fm_ prefix reduces the chance of global HOC name collisions.
+ */
+
+
+/*
+ * Preserve the current automatically selected ion style, but force cinit=0.
+ *
+ * This prevents finitialize() from replacing section-specific concentrations
+ * with the global nai0_na_ion, nao0_na_ion, ki0_k_ion, and ko0_k_ion values.
+ *
+ * String argument:
+ *     $s1 = "na_ion" or "k_ion"
+ */
+proc fm_disableGlobalConcInit() { local oldStyle, cStyle, eStyle, eInit, eAdvance
+
+    oldStyle = ion_style($s1)
+
+    cStyle   = oldStyle % 4
+    eStyle   = int(oldStyle / 8) % 4
+    eInit    = int(oldStyle / 32) % 2
+    eAdvance = int(oldStyle / 64) % 2
+
+    ion_style($s1, cStyle, eStyle, eInit, eAdvance, 0)
+}
+
+
+/*
+ * Configure both sodium and potassium in the currently accessed section.
+ *
+ * Missing ions are skipped, so this is safe for section types that contain
+ * only one of the two ion mechanisms.
+ */
+proc fm_configureIonStyles() {
+    if (ismembrane("na_ion")) {
+        fm_disableGlobalConcInit("na_ion")
+    }
+
+    if (ismembrane("k_ion")) {
+        fm_disableGlobalConcInit("k_ion")
+    }
+}
+
+
+/*
+ * Assign sodium and potassium concentrations to every segment of the
+ * currently accessed section.
+ *
+ * Numeric arguments:
+ *     $1 = default nai (mM)
+ *     $2 = default nao (mM)
+ *     $3 = default ki  (mM)
+ *     $4 = default ko  (mM)
+ */
+proc fm_resetIonConcs() { local x
+
+    if (ismembrane("na_ion")) {
+        for (x, 0) {
+            nai(x) = $1
+            nao(x) = $2
+        }
+    }
+
+    if (ismembrane("k_ion")) {
+        for (x, 0) {
+            ki(x) = $3
+            ko(x) = $4
+        }
+    }
+}

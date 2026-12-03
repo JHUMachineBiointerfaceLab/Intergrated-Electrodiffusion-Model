@@ -1,0 +1,89 @@
+{
+    "$schema": "../../exp.schema.json",
+    "version": "1",
+
+    "config": {
+        "name": "Tigerholm - Pulse",
+        "output": "./output"
+    },
+    "t": {
+        "dt": 0.001,
+        "duration": 500
+    },
+    "fiber": {
+        "type": "C",
+        "model": "Tigerholm",
+
+        "length": 2.415,
+        "pattern": {
+            "diameter_um": 1.0,
+            "comp_width_um": 50
+        },
+        "Cm": 1.0,
+        "Cb": 1.0,
+        "Gb": 1e4,
+
+        "rhol": 0.0354
+    },
+    "TC": 37.0,
+    "Vrest": -55.0,
+    "Nae": 154.0,
+    "Nai": 11.4,
+    "Ke": 5.6,
+    "Ki": 121.7,
+    "conductance_factor": 2,
+
+    "stim": [],
+    "ap_injection": {
+        "log": [ "All" ],
+        "log_timeout": 50,
+        "refractory": 100,
+
+        "x": 1725e-4,
+
+        "waveform": {
+            "type": "biphasic",
+            "frequency": 2,
+            "delay": 2,
+            "first_amp": 0.005,
+            "first_period": 0.5,
+            "ipi": 0,
+            "second_amp": -0.00025,
+            "second_period": 10
+        }
+    },
+
+    "loggers": {
+        "All": {
+            "buffer_duration": 0.5,
+            "period": 0.01,
+
+            "policies": [
+                {
+                    "type": "periodic",
+                    "period": 0.1,
+                    "duration": 0
+                },
+                {
+                    "type": "trigger",
+                    "var": "V",
+                    "threshold": -10,
+                    "condition": "BOTH",
+                    "duration": 5
+                }
+            ],
+
+            "compartments": [
+                34,
+                238,
+                239,
+                240,
+                241,
+                242,
+                448
+            ],
+
+            "vars": "all"
+        }
+    }
+}

@@ -1,0 +1,159 @@
+{
+    "$schema": "../../exp_schema.json",
+    "version": "1",
+    
+    "config": {
+        "name": "Tigerholm - DC",
+        "output": "./output"
+    },
+    "t": {
+        "dt": 0.001,
+        "duration": 45e3
+    },
+    "fiber": {
+        "type": "C",
+        "model": "Tigerholm",
+
+        "length": 2.415,
+        "pattern": {
+            "diameter_um": 1.0,
+            "comp_width_um": 50
+        },
+        "Cm": 1.0,
+        "Cb": 1.0,
+        "Gb": 1e4,
+
+        "rhol": 0.0354
+    },
+    "TC": 37.0,
+    "Vrest": -55.0,
+    "Nae": 154.0,
+    "Nai": 11.4,
+    "Ke": 5.6,
+    "Ki": 121.7,
+    "conductance_factor": 2,
+
+    "stim": [
+        {
+            "electrode": {
+                "type": "point",
+                "x": 1.2075,
+                "z": 0.05
+            },
+            "waveform": {
+                "type": "DC",
+                "amp": 500
+            }
+        }
+    ],
+
+    "loggers": {
+        "Vm": {
+            "buffer_duration": 0.5,
+            "period": 0.01,
+
+            "policies": [
+                {
+                    "type": "periodic",
+                    "period": 0.2,
+                    "duration": 0
+                },
+                {
+                    "type": "trigger",
+                    "var": "V",
+                    "threshold": -10,
+                    "condition": "BOTH",
+                    "duration": 5
+                }
+            ],
+
+            "compartments": [
+                34,
+                240,
+                241,
+                242,
+                246,
+                249,
+                253,
+                256,
+                260,
+                263,
+                264,
+                265,
+                266,
+                448
+            ],
+
+            "vars": [
+                "V"
+            ]
+        },
+        "All": {
+            "buffer_duration": 0.5,
+            "period": 0.01,
+
+            "policies": [
+                {
+                    "type": "periodic",
+                    "period": 100,
+                    "duration": 0
+                },
+                {
+                    "type": "trigger",
+                    "var": "V",
+                    "threshold": -10,
+                    "condition": "BOTH",
+                    "duration": 5
+                }
+            ],
+
+            "compartments": [
+                34,
+                240,
+                241,
+                242,
+                246,
+                249,
+                253,
+                256,
+                260,
+                263,
+                264,
+                265,
+                266,
+                448
+            ],
+
+            "vars": "all"
+        },
+        "Conc": {
+            "buffer_duration": 0.1,
+            "period": 0.1,
+            "compartments": "all",
+            "vars": [
+                "Nai", "Nap",
+                "Ki", "Kp",
+                "CbNa", "CbK", 
+                "ImNa_Net", "ImK_Net", 
+                "IbNa_Net", "IbK_Net", 
+                "Na_Net", "K_Net",
+                "V", "Vi", "Vp", "Ve"
+            ],
+
+            "policies": [
+                {
+                    "type": "periodic",
+                    "period": 100,
+                    "duration": 0
+                },
+                {
+                    "type": "trigger",
+                    "var": "V",
+                    "threshold": 0,
+                    "condition": "BOTH",
+                    "duration": 5
+                }
+            ]
+        }
+    }
+}

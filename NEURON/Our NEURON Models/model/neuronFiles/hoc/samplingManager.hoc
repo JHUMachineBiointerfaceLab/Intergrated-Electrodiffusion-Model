@@ -1,0 +1,267 @@
+begintemplate SamplingManager
+
+public add_watch
+public configure
+public begin_logging
+public acknowledge_transition
+public disable
+public after_advance
+public any_voltage_above_threshold
+
+public dense_logging_enabled
+public threshold_dense_enabled
+public post_checkpoint_dense_enabled
+
+public dense_mode_active
+public dense_duration
+public dense_until
+public threshold
+
+public monitoring_enabled
+public transition_pending
+public transition_code
+public last_transition_t
+
+objref watched_sections
+
+//-----------------------------------------------------------------------------
+// INITIALIZATION
+//-----------------------------------------------------------------------------
+//  0 = no pending transition
+//  1 = dense window ended; switch to sparse
+//  2 = voltage threshold crossed; switch to dense
+
+proc init() {
+    dense_duration = $1
+    threshold = $2
+
+    if (dense_duration <= 0) {
+        execerror("SamplingManager dense duration must be positive.")
+    }
+
+    watched_sections = new List()
+
+    dense_logging_enabled = 1
+    threshold_dense_enabled = 1
+    post_checkpoint_dense_enabled = 1
+
+    dense_mode_active = 0
+    dense_until = -1
+
+    monitoring_enabled = 0
+    transition_pending = 0
+    transition_code = 0
+    last_transition_t = -1
+}
+
+//-----------------------------------------------------------------------------
+// CONFIGURE ENABLE OPTIONS
+//-----------------------------------------------------------------------------
+//  $1 = master dense-logging enable
+//  $2 = post-checkpoint dense enable
+//  $3 = threshold-triggered dense enable
+
+
+proc configure() {
+    dense_logging_enabled = ($1 != 0)
+    post_checkpoint_dense_enabled = ($2 != 0)
+    threshold_dense_enabled = ($3 != 0)
+    
+}
+
+
+//-----------------------------------------------------------------------------
+// ADD WATCH
+//-----------------------------------------------------------------------------
+//  $o1 = SectionRef
+
+proc add_watch() {
+    watched_sections.append($o1)
+}
+
+
+//-----------------------------------------------------------------------------
+// START DENSE SAMPLE PERIOD
+//-----------------------------------------------------------------------------
+// Call after:
+//    - finitialize()
+//    - restoring a checkpoint that will be restarted
+//    - any other operation that should begin a scheduled dense window
+
+proc begin_logging() {
+    dense_mode_active = 0
+    dense_until = -1
+
+    monitoring_enabled = 0
+    transition_pending = 0
+    transition_code = 0
+    last_transition_t = t
+    
+    if (!dense_logging_enabled) {
+        return
+    }
+    
+    if (threshold_dense_enabled && watched_sections.count() == 0) {
+        execerror("Threshold dense logging is enabled, but no sections are watched.")
+    }
+    
+    if (post_checkpoint_dense_enabled) {
+        dense_mode_active = 1
+        dense_until = t + dense_duration
+        monitoring_enabled = 1
+        return
+    }
+    
+    if (threshold_dense_enabled) {
+        dense_mode_active = 0
+        monitoring_enabled = 1
+    }
+}
+ 
+
+//-----------------------------------------------------------------------------
+// CHECK PYTHON TRANSITION
+//-----------------------------------------------------------------------------
+proc acknowledge_transition() {
+    transition_pending = 0
+    transition_code = 0
+}
+
+//-----------------------------------------------------------------------------
+// DIASBLE
+//-----------------------------------------------------------------------------
+proc disable() {
+    monitoring_enabled = 0
+
+    dense_mode_active = 0
+    dense_until = -1
+
+    transition_pending = 0
+    transition_code = 0
+}
+
+
+
+//-----------------------------------------------------------------------------
+// TEST WHETHER ANY WATCHED SECTION IS ABOVE THE THRESHOLD
+//-----------------------------------------------------------------------------
+func any_voltage_above_threshold() { local i, new_v  localobj sr
+
+    if (!threshold_dense_enabled) {
+        return 0
+    }
+
+    for i = 0, watched_sections.count() - 1 {
+        sr = watched_sections.o(i)
+
+        sr.sec {
+            new_v = v(0.5)
+        }
+
+        if (new_v >= threshold) {
+            return 1
+        }
+    }
+
+    return 0
+}
+
+//-----------------------------------------------------------------------------
+// AFTER ADVANCE FUNCTION
+//-----------------------------------------------------------------------------
+proc after_advance() { local i, new_v  localobj sr
+
+    if (!monitoring_enabled || transition_pending) {
+        return
+    }
+
+    if (!dense_logging_enabled) {
+        monitoring_enabled = 0
+        return
+    }
+    
+    if (dense_mode_active) {
+        if (t >= dense_until - 1e-9) {
+            // If the response is still above threshold, remain in dense mode
+            // and extend the dense window without passing through sparse mode.
+            // This avoids a dense -> sparse -> dense transition sequence for
+            // slowly propagating responses such as the C-fiber action potential.
+            if (threshold_dense_enabled && any_voltage_above_threshold()) {
+                dense_until = t + dense_duration
+                last_transition_t = t
+                return
+            }
+
+            dense_mode_active = 0
+            dense_until = -1
+
+            transition_pending = 1
+            transition_code = 1
+            last_transition_t = t
+
+            if (!threshold_dense_enabled) {
+                monitoring_enabled = 0
+            }
+
+            stoprun = 1
+        }
+
+        return
+    }
+    
+    if (!threshold_dense_enabled) {
+        monitoring_enabled = 0
+        return
+    }
+
+    for i = 0, watched_sections.count() - 1 {
+        sr = watched_sections.o(i)
+
+        sr.sec {
+            new_v = v(0.5)
+        }
+
+        if (new_v >= threshold) {
+            dense_mode_active = 1
+            dense_until = t + dense_duration
+
+            transition_pending = 1
+            transition_code = 2
+            last_transition_t = t
+
+            stoprun = 1
+            return
+        }
+    }
+}
+
+endtemplate SamplingManager
+
+//-----------------------------------------------------------------------------
+// SAMPLING MANAGER INSTALLATION
+//-----------------------------------------------------------------------------
+objref fm_sampling_manager
+fm_sampling_manager_installed = 0
+
+
+proc fm_install_sampling_manager() {
+    fm_sampling_manager = $o1
+    fm_sampling_manager_installed = 1
+}
+
+
+proc fm_remove_sampling_manager() {
+    fm_sampling_manager_installed = 0
+}
+
+
+//-----------------------------------------------------------------------------
+// ADVANCE
+//-----------------------------------------------------------------------------
+proc advance() {
+    fadvance()
+
+    if (fm_sampling_manager_installed) {
+        fm_sampling_manager.after_advance()
+    }
+}

@@ -1,0 +1,19 @@
+{
+  "dependencies": [
+    "cereal",
+    "eigen3",
+    {
+      "name": "hdf5",
+      "features": [
+        "cpp"
+      ]
+    },
+    "argparse",
+    "boost-circular-buffer",
+    "spdlog",
+    "zpp-bits",
+    "reflectcpp",
+    "fmt"
+  ],
+  "builtin-baseline": "20d6bee916acb20f866e8cdf463406be25cab293"
+}
